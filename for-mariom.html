@@ -157,6 +157,7 @@ main{width:100%;max-width:520px;margin:0 auto;padding:max(56px,env(safe-area-ins
 }
 .message p+p{margin-top:14px}
 .message .sign{margin-top:22px;text-align:center;font-weight:700;font-size:1.35em}
+body.locked main{display:none}
 </style>
 </head>
 <body class="locked">
@@ -369,8 +370,9 @@ main{width:100%;max-width:520px;margin:0 auto;padding:max(56px,env(safe-area-ins
     document.activeElement && document.activeElement.blur();
     setTimeout(() => {
       screen.style.display = 'none';
+      window.scrollTo(0, 0);
       document.body.classList.remove('locked');
-      scrollTo(0, 0);
+      window.scrollTo(0, 0);
       setTimeout(start, 1600);
     }, 1000);
   }
