@@ -273,7 +273,7 @@ body.locked main{display:none}
   /* ---------- secret word ---------- */
   const SECRET = 'بعشقك';
   const input = $('secretInput'), msg = $('secretMsg');
-  const norm = s => s.normalize('NFC').replace(/[ً-ٰٟـ\s]/g, '');
+  const norm = s => s.normalize('NFC').replace(/[\u064B-\u065F\u0670\u0640\s]/g, '');
   function check(fromEnter) {
     if (norm(input.value) === norm(SECRET)) {
       input.disabled = true; msg.textContent = '♥';
@@ -316,49 +316,35 @@ body.locked main{display:none}
     else { userPaused = true; audio.pause(); }
   });
 
-  /* ---------- gentle auto scroll (pauses on touch, then carries on) ---------- */
-  const SPEED = 30;        // px / second
-  const RESUME_AFTER = 2500; // ms of no touching / scrolling before it continues
+  /* ---------- gentle auto scroll (stops for good on touch or scroll) ---------- */
+  const SPEED = 30; // px / second
   const root = document.scrollingElement || document.documentElement;
-  let on = false, paused = false, touching = false, raf = 0, last = 0, pos = 0, resumeT = 0, againT = 0;
+  let on = false, raf = 0, last = 0, pos = 0, startT = 0, againT = 0;
   const maxScroll = () => root.scrollHeight - window.innerHeight;
   function step(t) {
     if (!on) return;
     raf = requestAnimationFrame(step);
-    // cap the gap so it never jumps after a slow frame or switching apps
     const dt = last ? Math.min(t - last, 50) / 1000 : 0; last = t;
-    if (paused) return;
     pos = Math.min(pos + SPEED * dt, maxScroll());
     window.scrollTo(0, pos);
     if (pos >= maxScroll() - 0.5) stop();
   }
-  function scheduleResume() {
-    clearTimeout(resumeT);
-    if (!on || touching) return;
-    resumeT = setTimeout(() => { pos = window.scrollY; last = 0; paused = false; }, RESUME_AFTER);
-  }
-  function pause() { paused = true; clearTimeout(resumeT); }
-  const skip = e => e.target.closest && e.target.closest('.no-stop');
-  addEventListener('touchstart', e => { if (!on || skip(e)) return; touching = true; pause(); }, { passive: true });
-  ['touchend', 'touchcancel'].forEach(ev => addEventListener(ev, e => {
-    if (e.touches.length) return;
-    touching = false; if (paused) scheduleResume();
-  }, { passive: true }));
-  ['wheel', 'mousedown', 'keydown'].forEach(ev => addEventListener(ev, e => {
-    if (!on || skip(e)) return; pause(); scheduleResume();
-  }, { passive: true }));
-  // keep waiting while the page is still gliding after a swipe
-  addEventListener('scroll', () => { if (on && paused) scheduleResume(); }, { passive: true });
-
   function start() {
     stop(); pos = window.scrollY; last = 0; on = true; raf = requestAnimationFrame(step);
   }
-  function stop() { on = false; paused = false; cancelAnimationFrame(raf); clearTimeout(resumeT); }
+  function stop() {
+    on = false; cancelAnimationFrame(raf); clearTimeout(startT); clearInterval(againT);
+  }
+  // any touch, wheel, click or key stops it, including before it has started
+  ['touchstart', 'wheel', 'mousedown', 'keydown'].forEach(ev => addEventListener(ev, e => {
+    if (e.target.closest && e.target.closest('.no-stop')) return;
+    stop();
+  }, { passive: true }));
   $('readAgainBtn').addEventListener('click', () => {
-    stop(); clearInterval(againT); window.scrollTo({ top: 0, behavior: 'smooth' });
+    stop(); window.scrollTo({ top: 0, behavior: 'smooth' });
     let tries = 0;
     againT = setInterval(() => {
-      if (window.scrollY <= 1 || ++tries > 40) { clearInterval(againT); setTimeout(start, 900); }
+      if (window.scrollY <= 1 || ++tries > 40) { clearInterval(againT); startT = setTimeout(start, 900); }
     }, 100);
   });
 
@@ -373,7 +359,7 @@ body.locked main{display:none}
       window.scrollTo(0, 0);
       document.body.classList.remove('locked');
       window.scrollTo(0, 0);
-      setTimeout(start, 1600);
+      startT = setTimeout(start, 1600);
     }, 1000);
   }
 
